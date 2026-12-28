@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2026 수당 계산기 — 근속·야간·휴일수당 자동 계산</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6f9;
+      color: #111827;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .day-cell {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .day-cell:active {
+      transform: scale(0.94);
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: fadeInUp 0.2s ease-out forwards;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-enter {
+      animation: modalIn 0.18s ease-out forwards;
+    }
+  </style>
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="수당계산기">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body class="min-h-screen antialiased">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">2026 수당 계산기</h1>
+          </div>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">2026년도 임금협약 처우개선 단가표 기준 · 근속·야간(1시간)·휴일(토·일·법정휴일) 자동 계산</p>
+      </div>
+
+      <!-- Month Picker -->
+      <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1.5 shadow-sm self-start sm:self-auto">
+        <button id="prevMonthBtn" type="button" aria-label="이전 달" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="flex items-center gap-1 px-1">
+          <select id="yearSelect" class="text-sm font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"></select>
+          <span class="text-slate-400 text-sm">년</span>
+          <select id="monthSelect" class="text-sm font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"></select>
+          <span class="text-slate-400 text-sm">월</span>
+        </div>
+        <button id="nextMonthBtn" type="button" aria-label="다음 달" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+          </svg>
+        </button>
+        <span id="monthDaysBadge" class="ml-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-indigo-50 text-indigo-700 tabular-nums">31일</span>
+      </div>
+    </header>
+
+    <div class="flex flex-col gap-5">
+      <!-- Tenure Selector Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-slate-900">근속 연수 선택</h2>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">자동 단가 적용</span>
+          </div>
+
+          <div class="flex items-center gap-2 mb-4">
+            <button id="decTenureBtn" type="button" aria-label="근속 1년 감소" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center transition cursor-pointer shrink-0">−</button>
+            <select id="tenureSelect" class="flex-1 h-10 px-3 text-base font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer text-center"></select>
+            <button id="incTenureBtn" type="button" aria-label="근속 1년 증가" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center transition cursor-pointer shrink-0">+</button>
+          </div>
+
+          <!-- Auto-applied unit rates -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3">
+              <p class="text-[11px] font-semibold text-emerald-700">야간수당 (1시간)</p>
+              <p class="text-lg font-extrabold text-emerald-800 tabular-nums mt-0.5"><span id="nightRateDisplay">8,230</span><span class="text-xs font-medium ml-0.5">원</span></p>
+              <p class="text-[10px] text-emerald-600 mt-0.5">근무일당 1시간 적용</p>
+            </div>
+            <div class="rounded-xl bg-amber-50 border border-amber-200/80 p-3">
+              <p class="text-[11px] font-semibold text-amber-700">휴일수당 (4시간)</p>
+              <p class="text-lg font-extrabold text-amber-800 tabular-nums mt-0.5"><span id="holidayRateDisplay">98,760</span><span class="text-xs font-medium ml-0.5">원</span></p>
+              <p class="text-[10px] text-amber-600 mt-0.5">토·일·법정휴일 1회</p>
+            </div>
+          </div>
+        </section>
+
+      <!-- Right: Interactive Monthly Calendar -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3.5">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">월간 달력 (휴무 · 휴일근무 자동 판별)</h2>
+            <p id="calendarModeHint" class="text-xs text-slate-500 mt-0.5">날짜를 클릭해 쉬는 날(휴무)을 표시하세요. 토·일·법정휴일에 근무하면 휴일수당이 자동 계산됩니다.</p>
+          </div>
+
+          <!-- Calendar Click Mode Toggle -->
+          <div class="inline-flex p-1 bg-slate-100 rounded-xl shrink-0 self-start sm:self-auto">
+            <button id="clickModeOffBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-rose-600 shadow-sm">
+              휴무 선택
+            </button>
+            <button id="clickModeHolidayBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+              임시휴일 지정
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick buttons -->
+        <div class="flex flex-wrap items-center gap-1.5 mb-3.5">
+          <button id="selectWeekendsBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition cursor-pointer">주말 전체 휴무</button>
+          <button id="selectSundaysBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">일요일만 휴무</button>
+          <button id="selectLegalHolidaysBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition cursor-pointer">법정휴일만 휴무</button>
+          <button id="clearCalendarBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">모두 근무(해제)</button>
+        </div>
+
+        <!-- Weekday headers -->
+        <div class="grid grid-cols-7 gap-1.5 mb-1.5 text-center text-xs font-semibold">
+          <div class="text-rose-500 py-1">일</div>
+          <div class="text-slate-500 py-1">월</div>
+          <div class="text-slate-500 py-1">화</div>
+          <div class="text-slate-500 py-1">수</div>
+          <div class="text-slate-500 py-1">목</div>
+          <div class="text-slate-500 py-1">금</div>
+          <div class="text-blue-500 py-1">토</div>
+        </div>
+
+        <!-- Calendar grid -->
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 flex-1"></div>
+
+        <!-- Legend -->
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-50 border border-emerald-300 inline-block"></span> 평일 근무 (야간)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-400 inline-block"></span> 휴일 근무 (야간+휴일)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> 휴무 (수당 없음)</span>
+          </div>
+          <span id="monthHolidayCountText" class="text-xs font-medium text-amber-700 tabular-nums"></span>
+        </div>
+      </section>
+
+      <!-- Detailed Breakdown Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-3">산출 내역</h2>
+
+          <div class="space-y-2.5 text-sm">
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-500">이달 전체 일수</span>
+              <span id="detailTotalDays" class="font-bold text-slate-800 tabular-nums">31일</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-500">휴무일수 (쉬는 날)</span>
+              <span id="detailOffDays" class="font-bold text-rose-600 tabular-nums">0일</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-500">실제 근무일수</span>
+              <span id="detailWorkDays" class="font-bold text-emerald-700 tabular-nums">31일</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <div>
+                <span class="text-slate-500">휴일근무일수</span>
+                <p class="text-[10px] text-slate-400">토·일·법정휴일 중 근무</p>
+              </div>
+              <span id="detailHolidayWorkDays" class="font-bold text-amber-700 tabular-nums">0일</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-600 font-medium">야간수당 합계</span>
+              <span id="detailNightPay" class="font-bold text-emerald-700 tabular-nums">0원</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-600 font-medium">휴일수당 합계</span>
+              <span id="detailHolidayPay" class="font-bold text-amber-700 tabular-nums">0원</span>
+            </div>
+            <div class="flex items-center justify-between py-2 bg-indigo-50/70 px-3 rounded-xl">
+              <span class="font-bold text-indigo-900">총 지급 수당</span>
+              <span id="detailTotalPay" class="text-base font-extrabold text-indigo-700 tabular-nums">0원</span>
+            </div>
+          </div>
+
+          <!-- Extra Items -->
+          <div class="mt-4 pt-4 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-600">추가 수당 / 공제 항목</span>
+              <button id="addExtraBtn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer">+ 항목 추가</button>
+            </div>
+            <div id="extraItemsList" class="space-y-2"></div>
+            <p id="extraEmptyHint" class="text-xs text-slate-400">식대·교통비·기타 수당이나 공제가 있으면 추가하세요.</p>
+          </div>
+        </section>
+
+      <!-- Main Result Banner -->
+    <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-md">
+      <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <p class="text-xs sm:text-sm font-medium text-indigo-200">예상 총 지급 수당</p>
+            <span id="tenureBannerBadge" class="px-2 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/30 text-indigo-100 text-[11px] font-semibold">근속 1년미만</span>
+          </div>
+          <div class="flex items-baseline gap-1.5 mt-1.5">
+            <span id="totalPayText" class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight tabular-nums">0</span>
+            <span class="text-lg sm:text-xl font-semibold text-indigo-200">원</span>
+          </div>
+          <p id="formulaSummary" class="text-xs sm:text-sm text-indigo-200/90 mt-2.5 leading-relaxed break-words tabular-nums"></p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2.5 lg:min-w-[360px] xl:min-w-[490px]">
+          <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <p class="text-[11px] text-emerald-200">야간수당 (1시간×근무)</p>
+            <p class="text-base sm:text-lg font-bold text-emerald-300 tabular-nums mt-0.5"><span id="nightPayStat">0</span><span class="text-[11px] font-normal text-emerald-200 ml-0.5">원</span></p>
+          </div>
+          <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <p class="text-[11px] text-amber-200">휴일수당 (4시간×출근)</p>
+            <p class="text-base sm:text-lg font-bold text-amber-300 tabular-nums mt-0.5"><span id="holidayPayStat">0</span><span class="text-[11px] font-normal text-amber-200 ml-0.5">원</span></p>
+          </div>
+          <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <p class="text-[11px] text-indigo-200">실제 근무일수</p>
+            <p class="text-base sm:text-lg font-bold tabular-nums mt-0.5"><span id="workDaysStat">0</span><span class="text-[11px] font-normal text-indigo-200 ml-0.5">일</span></p>
+          </div>
+          <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <p class="text-[11px] text-rose-200">휴일근무 / 휴무</p>
+            <p class="text-base sm:text-lg font-bold tabular-nums mt-0.5">
+              <span class="text-amber-300" id="holidayWorkDaysStat">0</span><span class="text-xs font-normal text-indigo-200 mx-0.5">/</span><span class="text-rose-300" id="offDaysStat">0</span><span class="text-[11px] font-normal text-indigo-200 ml-0.5">일</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ratio bar -->
+      <div class="mt-5">
+        <div class="flex items-center justify-between text-xs text-indigo-200 mb-1.5 tabular-nums flex-wrap gap-1">
+          <span id="workRatioLabel">평일근무 0일 · 휴일근무 0일 · 휴무 0일</span>
+          <span id="extraSummaryLabel" class="hidden">추가/공제: 0원</span>
+        </div>
+        <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden flex">
+          <div id="weekdayWorkBar" class="h-full bg-emerald-400 transition-all duration-200" style="width: 0%"></div>
+          <div id="holidayWorkBar" class="h-full bg-amber-400 transition-all duration-200" style="width: 0%"></div>
+          <div id="offBar" class="h-full bg-rose-400 transition-all duration-200" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-white/10">
+        <button id="saveHistoryBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+          </svg>
+          계산 기록 저장
+        </button>
+        <button id="copyResultBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-medium transition cursor-pointer border border-white/15">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          결과 복사
+        </button>
+        <button id="openTableBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-medium transition cursor-pointer border border-white/15">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          단가표 보기
+        </button>
+        <button id="resetAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-indigo-200 hover:text-white hover:bg-white/10 text-xs sm:text-sm font-medium transition cursor-pointer ml-auto">
+          휴무 초기화
+        </button>
+      </div>
+    </section>
+    </div>
+
+    <!-- Saved Calculation History -->
+    <section class="mt-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold text-slate-900">저장된 계산 기록</h2>
+          <span id="historyCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">0건</span>
+        </div>
+        <button id="clearHistoryBtn" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-600 transition cursor-pointer hidden">전체 삭제</button>
+      </div>
+      <div id="historyList" class="space-y-2"></div>
+      <p id="historyEmptyText" class="text-sm text-slate-400 py-3 text-center">상단의 ‘계산 기록 저장’ 버튼을 누르면 월별 계산 내역을 여기에 모아볼 수 있습니다.</p>
+    </section>
+  </div>
+
+  <!-- Rate Table Modal -->
+  <div id="tableModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="modal-enter bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">2026년도 임금협약 처우개선 단가표</h3>
+          <p class="text-xs text-slate-500 mt-0.5">행을 클릭하면 해당 근속 단가가 바로 적용됩니다.</p>
+        </div>
+        <button id="closeTableBtn" type="button" aria-label="닫기" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center text-lg font-bold cursor-pointer">×</button>
+      </div>
+      <div class="overflow-y-auto flex-1">
+        <table class="w-full text-sm">
+          <thead class="sticky top-0 bg-emerald-50 border-b border-emerald-200 text-slate-700 text-xs font-bold">
+            <tr>
+              <th class="py-2.5 px-4 text-center">근속</th>
+              <th class="py-2.5 px-4 text-right">야간 (1시간)</th>
+              <th class="py-2.5 px-4 text-right">휴일수당 (1회 4시간)</th>
+            </tr>
+          </thead>
+          <tbody id="rateTableBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      // 2026년도 임금협약 처우개선 단가표 (1년미만 ~ 32년)
+      const RATE_TABLE = [
+        { label: '1년미만', night: 8230, holiday: 98760 },
+        { label: '1년', night: 8500, holiday: 101890 },
+        { label: '2년', night: 8700, holiday: 104390 },
+        { label: '3년', night: 8900, holiday: 106690 },
+        { label: '4년', night: 9000, holiday: 107890 },
+        { label: '5년', night: 9190, holiday: 110170 },
+        { label: '6년', night: 9280, holiday: 111350 },
+        { label: '7년', night: 9400, holiday: 112720 },
+        { label: '8년', night: 9500, holiday: 113930 },
+        { label: '9년', night: 9620, holiday: 115330 },
+        { label: '10년', night: 9740, holiday: 116880 },
+        { label: '11년', night: 9880, holiday: 118450 },
+        { label: '12년', night: 9950, holiday: 119370 },
+        { label: '13년', night: 10040, holiday: 120480 },
+        { label: '14년', night: 10120, holiday: 121430 },
+        { label: '15년', night: 10270, holiday: 123200 },
+        { label: '16년', night: 10430, holiday: 125060 },
+        { label: '17년', night: 10490, holiday: 125820 },
+        { label: '18년', night: 10550, holiday: 126590 },
+        { label: '19년', night: 10620, holiday: 127370 },
+        { label: '20년', night: 10760, holiday: 129090 },
+        { label: '21년', night: 10930, holiday: 131070 },
+        { label: '22년', night: 10990, holiday: 131880 },
+        { label: '23년', night: 11060, holiday: 132700 },
+        { label: '24년', night: 11130, holiday: 133530 },
+        { label: '25년', night: 11250, holiday: 134990 },
+        { label: '26년', night: 11410, holiday: 136890 },
+        { label: '27년', night: 11480, holiday: 137760 },
+        { label: '28년', night: 11560, holiday: 138630 },
+        { label: '29년', night: 11630, holiday: 139520 },
+        { label: '30년', night: 11710, holiday: 140410 },
+        { label: '31년', night: 11780, holiday: 141300 },
+        { label: '32년', night: 11850, holiday: 142200 }
+      ];
+
+      // 대한민국 법정공휴일 (2026~2027, 대체공휴일·노동절·제헌절·지방선거 포함)
+      const LEGAL_HOLIDAYS = {
+        '2026-01-01': '신정',
+        '2026-02-16': '설날연휴',
+        '2026-02-17': '설날',
+        '2026-02-18': '설날연휴',
+        '2026-03-01': '3·1절',
+        '2026-03-02': '대체공휴일',
+        '2026-05-01': '노동절',
+        '2026-05-05': '어린이날',
+        '2026-05-24': '부처님오신날',
+        '2026-05-25': '대체공휴일',
+        '2026-06-03': '지방선거',
+        '2026-06-06': '현충일',
+        '2026-07-17': '제헌절',
+        '2026-08-15': '광복절',
+        '2026-08-17': '대체공휴일',
+        '2026-09-24': '추석연휴',
+        '2026-09-25': '추석',
+        '2026-09-26': '추석연휴',
+        '2026-10-03': '개천절',
+        '2026-10-05': '대체공휴일',
+        '2026-10-09': '한글날',
+        '2026-12-25': '성탄절',
+        '2027-01-01': '신정',
+        '2027-02-06': '설날연휴',
+        '2027-02-07': '설날',
+        '2027-02-08': '설날연휴',
+        '2027-02-09': '대체공휴일',
+        '2027-03-01': '3·1절',
+        '2027-05-01': '노동절',
+        '2027-05-03': '대체공휴일',
+        '2027-05-05': '어린이날',
+        '2027-05-13': '부처님오신날',
+        '2027-06-06': '현충일',
+        '2027-07-17': '제헌절',
+        '2027-07-19': '대체공휴일',
+        '2027-08-15': '광복절',
+        '2027-08-16': '대체공휴일',
+        '2027-09-14': '추석연휴',
+        '2027-09-15': '추석',
+        '2027-09-16': '추석연휴',
+        '2027-10-03': '개천절',
+        '2027-10-04': '대체공휴일',
+        '2027-10-09': '한글날',
+        '2027-10-11': '대체공휴일',
+        '2027-12-25': '성탄절',
+        '2027-12-27': '대체공휴일'
+      };
+
+      const STORAGE_HISTORY_KEY = 'allowance_calc_2026_history_v1';
+      const STORAGE_TENURE_KEY = 'allowance_calc_2026_tenure_v1';
+
+      const state = {
+        year: 2026,
+        month: 12,
+        tenureIndex: 0, // 0 = 1년미만, 1 = 1년, ..., 32 = 32년
+        clickMode: 'off', // 'off' | 'holiday'
+        offDatesByMonth: {}, // { '2026-12': Set([day, ...]) }
+        customHolidaysByMonth: {}, // { '2026-12': Set([day, ...]) }
+        extraItems: [], // { id, name, amount, type: 'add'|'sub', prorate: boolean }
+        history: [],
+        nextExtraId: 1
+      };
+
+      // Load persisted tenure & history
+      try {
+        const savedTenure = localStorage.getItem(STORAGE_TENURE_KEY);
+        if (savedTenure !== null) {
+          const idx = parseInt(savedTenure, 10);
+          if (!isNaN(idx) && idx >= 0 && idx < RATE_TABLE.length) state.tenureIndex = idx;
+        }
+        const rawHist = localStorage.getItem(STORAGE_HISTORY_KEY);
+        if (rawHist) {
+          const parsed = JSON.parse(rawHist);
+          if (Array.isArray(parsed)) state.history = parsed;
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+
+      // Elements
+      const yearSelect = document.getElementById('yearSelect');
+      const monthSelect = document.getElementById('monthSelect');
+      const prevMonthBtn = document.getElementById('prevMonthBtn');
+      const nextMonthBtn = document.getElementById('nextMonthBtn');
+      const monthDaysBadge = document.getElementById('monthDaysBadge');
+
+      const tenureBannerBadge = document.getElementById('tenureBannerBadge');
+      const totalPayText = document.getElementById('totalPayText');
+      const formulaSummary = document.getElementById('formulaSummary');
+      const nightPayStat = document.getElementById('nightPayStat');
+      const holidayPayStat = document.getElementById('holidayPayStat');
+      const workDaysStat = document.getElementById('workDaysStat');
+      const holidayWorkDaysStat = document.getElementById('holidayWorkDaysStat');
+      const offDaysStat = document.getElementById('offDaysStat');
+      const workRatioLabel = document.getElementById('workRatioLabel');
+      const extraSummaryLabel = document.getElementById('extraSummaryLabel');
+      const weekdayWorkBar = document.getElementById('weekdayWorkBar');
+      const holidayWorkBar = document.getElementById('holidayWorkBar');
+      const offBar = document.getElementById('offBar');
+
+      const tenureSelect = document.getElementById('tenureSelect');
+      const decTenureBtn = document.getElementById('decTenureBtn');
+      const incTenureBtn = document.getElementById('incTenureBtn');
+      const nightRateDisplay = document.getElementById('nightRateDisplay');
+      const holidayRateDisplay = document.getElementById('holidayRateDisplay');
+
+      const detailTotalDays = document.getElementById('detailTotalDays');
+      const detailOffDays = document.getElementById('detailOffDays');
+      const detailWorkDays = document.getElementById('detailWorkDays');
+      const detailHolidayWorkDays = document.getElementById('detailHolidayWorkDays');
+      const detailNightPay = document.getElementById('detailNightPay');
+      const detailHolidayPay = document.getElementById('detailHolidayPay');
+      const detailTotalPay = document.getElementById('detailTotalPay');
+
+      const addExtraBtn = document.getElementById('addExtraBtn');
+      const extraItemsList = document.getElementById('extraItemsList');
+      const extraEmptyHint = document.getElementById('extraEmptyHint');
+
+      const calendarModeHint = document.getElementById('calendarModeHint');
+      const clickModeOffBtn = document.getElementById('clickModeOffBtn');
+      const clickModeHolidayBtn = document.getElementById('clickModeHolidayBtn');
+      const selectWeekendsBtn = document.getElementById('selectWeekendsBtn');
+      const selectSundaysBtn = document.getElementById('selectSundaysBtn');
+      const selectLegalHolidaysBtn = document.getElementById('selectLegalHolidaysBtn');
+      const clearCalendarBtn = document.getElementById('clearCalendarBtn');
+      const calendarGrid = document.getElementById('calendarGrid');
+      const monthHolidayCountText = document.getElementById('monthHolidayCountText');
+
+      const saveHistoryBtn = document.getElementById('saveHistoryBtn');
+      const copyResultBtn = document.getElementById('copyResultBtn');
+      const openTableBtn = document.getElementById('openTableBtn');
+      const resetAllBtn = document.getElementById('resetAllBtn');
+
+      const historyList = document.getElementById('historyList');
+      const historyCountBadge = document.getElementById('historyCountBadge');
+      const historyEmptyText = document.getElementById('historyEmptyText');
+      const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+      const tableModal = document.getElementById('tableModal');
+      const closeTableBtn = document.getElementById('closeTableBtn');
+      const rateTableBody = document.getElementById('rateTableBody');
+      const toastContainer = document.getElementById('toastContainer');
+
+      function monthKey(y, m) {
+        return `${y}-${String(m).padStart(2, '0')}`;
+      }
+
+      function dateKey(y, m, d) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      function getOffSet(y = state.year, m = state.month) {
+        const k = monthKey(y, m);
+        if (!state.offDatesByMonth[k]) state.offDatesByMonth[k] = new Set();
+        return state.offDatesByMonth[k];
+      }
+
+      function getCustomHolidaySet(y = state.year, m = state.month) {
+        const k = monthKey(y, m);
+        if (!state.customHolidaysByMonth[k]) state.customHolidaysByMonth[k] = new Set();
+        return state.customHolidaysByMonth[k];
+      }
+
+      function getDaysInMonth(y, m) {
+        return new Date(y, m, 0).getDate();
+      }
+
+      function getHolidayInfo(y, m, d) {
+        const dow = new Date(y, m - 1, d).getDay(); // 0=Sun, 6=Sat
+        const dk = dateKey(y, m, d);
+        const legalName = LEGAL_HOLIDAYS[dk] || null;
+        const isCustom = getCustomHolidaySet(y, m).has(d);
+        const isWeekend = dow === 0 || dow === 6;
+        const isHoliday = isWeekend || Boolean(legalName) || isCustom;
+        return {
+          dow,
+          legalName,
+          isCustom,
+          isWeekend,
+          isHoliday,
+          shortLabel: legalName || (isCustom ? '임시휴일' : (dow === 0 ? '일요일' : (dow === 6 ? '토요일' : '')))
+        };
+      }
+
+      function formatKRW(num) {
+        if (!Number.isFinite(num)) return '0';
+        return Math.round(num).toLocaleString('ko-KR');
+      }
+
+      function showToast(message) {
+        const el = document.createElement('div');
+        el.className = 'toast-enter px-4 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg';
+        el.textContent = message;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2200);
+      }
+
+      function populateSelects() {
+        yearSelect.innerHTML = '';
+        for (let y = 2026; y <= 2027; y++) {
+          const opt = document.createElement('option');
+          opt.value = y;
+          opt.textContent = y;
+          if (y === state.year) opt.selected = true;
+          yearSelect.appendChild(opt);
+        }
+        monthSelect.innerHTML = '';
+        for (let m = 1; m <= 12; m++) {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          if (m === state.month) opt.selected = true;
+          monthSelect.appendChild(opt);
+        }
+        tenureSelect.innerHTML = '';
+        RATE_TABLE.forEach((row, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = row.label;
+          if (idx === state.tenureIndex) opt.selected = true;
+          tenureSelect.appendChild(opt);
+        });
+      }
+
+      function renderRateTableModal() {
+        rateTableBody.innerHTML = '';
+        RATE_TABLE.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          const isSelected = idx === state.tenureIndex;
+          tr.className = isSelected
+            ? 'bg-indigo-50 text-indigo-900 font-bold cursor-pointer'
+            : 'hover:bg-slate-50 text-slate-700 cursor-pointer transition';
+          tr.innerHTML = `
+            <td class="py-2 px-4 text-center">${row.label}${isSelected ? ' <span class="text-[10px] text-indigo-600">●</span>' : ''}</td>
+            <td class="py-2 px-4 text-right">${formatKRW(row.night)}원</td>
+            <td class="py-2 px-4 text-right">${formatKRW(row.holiday)}원</td>
+          `;
+          tr.addEventListener('click', () => {
+            setTenure(idx);
+            closeModal();
+            showToast(`근속 '${row.label}' 단가가 적용되었습니다.`);
+          });
+          rateTableBody.appendChild(tr);
+        });
+      }
+
+      function setTenure(idx) {
+        state.tenureIndex = Math.min(Math.max(0, idx), RATE_TABLE.length - 1);
+        tenureSelect.value = state.tenureIndex;
+        try {
+          localStorage.setItem(STORAGE_TENURE_KEY, String(state.tenureIndex));
+        } catch (e) {
+          // Ignore storage errors
+        }
+        renderAll();
+      }
+
+      function computeResult() {
+        const totalDays = getDaysInMonth(state.year, state.month);
+        const offSet = getOffSet();
+        const rate = RATE_TABLE[state.tenureIndex];
+
+        let offDays = 0;
+        let workDays = 0;
+        let holidayTotalInMonth = 0;
+        let holidayWorkDays = 0;
+        let weekdayWorkDays = 0;
+
+        for (let d = 1; d <= totalDays; d++) {
+          const info = getHolidayInfo(state.year, state.month, d);
+          if (info.isHoliday) holidayTotalInMonth++;
+          if (offSet.has(d)) {
+            offDays++;
+          } else {
+            workDays++;
+            if (info.isHoliday) holidayWorkDays++;
+            else weekdayWorkDays++;
+          }
+        }
+
+        const nightPay = workDays * rate.night;
+        const holidayPay = holidayWorkDays * rate.holiday;
+
+        let extraTotal = 0;
+        state.extraItems.forEach(item => {
+          const val = item.prorate && totalDays > 0
+            ? Math.round((item.amount / totalDays) * workDays)
+            : item.amount;
+          extraTotal += item.type === 'add' ? val : -val;
+        });
+
+        const totalPay = Math.max(0, nightPay + holidayPay + extraTotal);
+
+        return {
+          totalDays,
+          offDays,
+          workDays,
+          holidayTotalInMonth,
+          holidayWorkDays,
+          weekdayWorkDays,
+          rate,
+          nightPay,
+          holidayPay,
+          extraTotal,
+          totalPay
+        };
+      }
+
+      function renderCalendar() {
+        const totalDays = getDaysInMonth(state.year, state.month);
+        const firstDayOfWeek = new Date(state.year, state.month - 1, 1).getDay();
+        const offSet = getOffSet();
+
+        calendarGrid.innerHTML = '';
+
+        // Empty cells before day 1
+        for (let i = 0; i < firstDayOfWeek; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'min-h-[58px] sm:min-h-[68px] rounded-xl bg-slate-50/60';
+          calendarGrid.appendChild(empty);
+        }
+
+        for (let d = 1; d <= totalDays; d++) {
+          const info = getHolidayInfo(state.year, state.month, d);
+          const isOff = offSet.has(d);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+
+          let cls = 'day-cell min-h-[58px] sm:min-h-[68px] p-1 sm:p-1.5 rounded-xl border flex flex-col items-center justify-between cursor-pointer select-none ';
+          if (isOff) {
+            cls += 'bg-rose-500 border-rose-600 text-white shadow-sm';
+          } else if (info.isHoliday) {
+            cls += 'bg-amber-50 border-amber-300 hover:border-amber-500 text-slate-900';
+          } else {
+            cls += 'bg-emerald-50/50 border-emerald-200/80 hover:border-emerald-400 text-slate-800';
+          }
+
+          btn.className = cls;
+
+          // Day number
+          const numEl = document.createElement('span');
+          numEl.className = 'text-xs sm:text-sm font-bold tabular-nums leading-none';
+          if (!isOff) {
+            if (info.legalName || info.isCustom || info.dow === 0) numEl.className += ' text-rose-600';
+            else if (info.dow === 6) numEl.className += ' text-blue-600';
+          }
+          numEl.textContent = d;
+
+          // Holiday name tag (if legal or custom)
+          const subTag = document.createElement('span');
+          subTag.className = 'text-[9px] sm:text-[10px] leading-tight truncate max-w-full font-medium ';
+          if (info.legalName || info.isCustom) {
+            subTag.textContent = info.legalName || '임시휴일';
+            subTag.className += isOff ? 'text-rose-100' : 'text-rose-600';
+          } else if (info.dow === 0 || info.dow === 6) {
+            subTag.textContent = info.dow === 0 ? '일' : '토';
+            subTag.className += isOff ? 'text-rose-100' : (info.dow === 0 ? 'text-rose-400' : 'text-blue-400');
+          } else {
+            subTag.textContent = '';
+          }
+
+          // Bottom status pill
+          const badge = document.createElement('span');
+          badge.className = 'text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md leading-none ';
+          if (isOff) {
+            badge.className += 'bg-white/20 text-white';
+            badge.textContent = '휴무';
+          } else if (info.isHoliday) {
+            badge.className += 'bg-amber-200/80 text-amber-900';
+            badge.textContent = '휴일근무';
+          } else {
+            badge.className += 'bg-emerald-100/80 text-emerald-700';
+            badge.textContent = '근무';
+          }
+
+          btn.appendChild(numEl);
+          btn.appendChild(subTag);
+          btn.appendChild(badge);
+
+          btn.addEventListener('click', () => {
+            if (state.clickMode === 'off') {
+              if (offSet.has(d)) offSet.delete(d);
+              else offSet.add(d);
+            } else {
+              // custom holiday mode
+              if (info.isWeekend || info.legalName) {
+                showToast('주말과 법정공휴일은 기본 휴일입니다.');
+                return;
+              }
+              const customSet = getCustomHolidaySet();
+              if (customSet.has(d)) {
+                customSet.delete(d);
+                showToast(`${state.month}월 ${d}일 임시휴일을 해제했습니다.`);
+              } else {
+                customSet.add(d);
+                showToast(`${state.month}월 ${d}일을 임시휴일로 지정했습니다.`);
+              }
+            }
+            renderAll();
+          });
+
+          calendarGrid.appendChild(btn);
+        }
+      }
+
+      function renderExtraItems() {
+        extraItemsList.innerHTML = '';
+        extraEmptyHint.classList.toggle('hidden', state.extraItems.length > 0);
+
+        state.extraItems.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-2';
+
+          const typeBtn = document.createElement('button');
+          typeBtn.type = 'button';
+          typeBtn.textContent = item.type === 'add' ? '+' : '−';
+          typeBtn.className = item.type === 'add'
+            ? 'w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 font-bold text-sm shrink-0 cursor-pointer'
+            : 'w-7 h-7 rounded-lg bg-rose-100 text-rose-700 font-bold text-sm shrink-0 cursor-pointer';
+          typeBtn.addEventListener('click', () => {
+            item.type = item.type === 'add' ? 'sub' : 'add';
+            renderExtraItems();
+            renderSummary();
+          });
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = item.name;
+          nameInput.placeholder = '항목명';
+          nameInput.className = 'min-w-0 flex-1 px-2 py-1 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500';
+          nameInput.addEventListener('input', (e) => {
+            item.name = e.target.value;
+          });
+
+          const amtInput = document.createElement('input');
+          amtInput.type = 'text';
+          amtInput.inputMode = 'numeric';
+          amtInput.value = item.amount > 0 ? item.amount.toLocaleString('ko-KR') : '';
+          amtInput.placeholder = '금액';
+          amtInput.className = 'w-20 px-2 py-1 text-xs font-bold text-right bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 tabular-nums';
+          amtInput.addEventListener('input', (e) => {
+            const digits = e.target.value.replace(/[^0-9]/g, '');
+            item.amount = digits ? parseInt(digits, 10) : 0;
+            e.target.value = item.amount > 0 ? item.amount.toLocaleString('ko-KR') : '';
+            renderSummary();
+          });
+
+          const prorateBtn = document.createElement('button');
+          prorateBtn.type = 'button';
+          prorateBtn.textContent = item.prorate ? '일할' : '고정';
+          prorateBtn.className = item.prorate
+            ? 'px-1.5 py-1 rounded-md text-[10px] font-semibold bg-indigo-100 text-indigo-700 shrink-0 cursor-pointer'
+            : 'px-1.5 py-1 rounded-md text-[10px] font-semibold bg-slate-200 text-slate-600 shrink-0 cursor-pointer';
+          prorateBtn.addEventListener('click', () => {
+            item.prorate = !item.prorate;
+            renderExtraItems();
+            renderSummary();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.innerHTML = '×';
+          delBtn.className = 'w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold text-sm shrink-0 cursor-pointer';
+          delBtn.addEventListener('click', () => {
+            state.extraItems = state.extraItems.filter(x => x.id !== item.id);
+            renderExtraItems();
+            renderSummary();
+          });
+
+          row.appendChild(typeBtn);
+          row.appendChild(nameInput);
+          row.appendChild(amtInput);
+          row.appendChild(prorateBtn);
+          row.appendChild(delBtn);
+          extraItemsList.appendChild(row);
+        });
+      }
+
+      function renderSummary() {
+        const res = computeResult();
+        monthDaysBadge.textContent = `${res.totalDays}일`;
+        tenureBannerBadge.textContent = `근속 ${res.rate.label}`;
+
+        nightRateDisplay.textContent = formatKRW(res.rate.night);
+        holidayRateDisplay.textContent = formatKRW(res.rate.holiday);
+
+        totalPayText.textContent = formatKRW(res.totalPay);
+        nightPayStat.textContent = formatKRW(res.nightPay);
+        holidayPayStat.textContent = formatKRW(res.holidayPay);
+        workDaysStat.textContent = res.workDays;
+        holidayWorkDaysStat.textContent = res.holidayWorkDays;
+        offDaysStat.textContent = res.offDays;
+
+        let formula = `야간(${formatKRW(res.rate.night)}×${res.workDays}일=${formatKRW(res.nightPay)}원) + 휴일(${formatKRW(res.rate.holiday)}×${res.holidayWorkDays}일=${formatKRW(res.holidayPay)}원)`;
+        if (state.extraItems.length > 0 && res.extraTotal !== 0) {
+          formula += ` ${res.extraTotal > 0 ? '+' : '−'} 추가/공제(${formatKRW(Math.abs(res.extraTotal))}원)`;
+        }
+        formulaSummary.textContent = formula;
+
+        const wPct = res.totalDays > 0 ? (res.weekdayWorkDays / res.totalDays) * 100 : 0;
+        const hPct = res.totalDays > 0 ? (res.holidayWorkDays / res.totalDays) * 100 : 0;
+        const oPct = Math.max(0, 100 - wPct - hPct);
+        weekdayWorkBar.style.width = `${wPct.toFixed(1)}%`;
+        holidayWorkBar.style.width = `${hPct.toFixed(1)}%`;
+        offBar.style.width = `${oPct.toFixed(1)}%`;
+        workRatioLabel.textContent = `평일근무 ${res.weekdayWorkDays}일 · 휴일근무 ${res.holidayWorkDays}일 · 휴무 ${res.offDays}일`;
+
+        if (state.extraItems.length > 0 && res.extraTotal !== 0) {
+          extraSummaryLabel.textContent = `추가/공제: ${res.extraTotal > 0 ? '+' : '−'}${formatKRW(Math.abs(res.extraTotal))}원`;
+          extraSummaryLabel.classList.remove('hidden');
+        } else {
+          extraSummaryLabel.classList.add('hidden');
+        }
+
+        detailTotalDays.textContent = `${res.totalDays}일`;
+        detailOffDays.textContent = `${res.offDays}일`;
+        detailWorkDays.textContent = `${res.workDays}일`;
+        detailHolidayWorkDays.textContent = `${res.holidayWorkDays}일`;
+        detailNightPay.textContent = `${formatKRW(res.nightPay)}원`;
+        detailHolidayPay.textContent = `${formatKRW(res.holidayPay)}원`;
+        detailTotalPay.textContent = `${formatKRW(res.totalPay)}원`;
+
+        monthHolidayCountText.textContent = `이달 토·일·법정/임시휴일 총 ${res.holidayTotalInMonth}일`;
+      }
+
+      function renderHistory() {
+        historyCountBadge.textContent = `${state.history.length}건`;
+        historyEmptyText.classList.toggle('hidden', state.history.length > 0);
+        clearHistoryBtn.classList.toggle('hidden', state.history.length === 0);
+        historyList.innerHTML = '';
+
+        state.history.forEach(entry => {
+          const card = document.createElement('div');
+          card.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition';
+
+          const left = document.createElement('div');
+          left.className = 'min-w-0';
+          left.innerHTML = `
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-slate-900 tabular-nums">${entry.year}년 ${entry.month}월</span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">${entry.tenureLabel}</span>
+              <span class="text-xs text-slate-500 tabular-nums">근무 ${entry.workDays}일 · 휴일근무 ${entry.holidayWorkDays}일 · 휴무 ${entry.offDays}일</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5 tabular-nums">야간 ${formatKRW(entry.nightPay)}원 + 휴일 ${formatKRW(entry.holidayPay)}원 · ${entry.savedAt}</p>
+          `;
+
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-3 self-end sm:self-center shrink-0';
+          const amt = document.createElement('span');
+          amt.className = 'text-base font-extrabold text-indigo-700 tabular-nums';
+          amt.textContent = `${formatKRW(entry.totalPay)}원`;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = '삭제';
+          delBtn.className = 'text-xs font-medium text-slate-400 hover:text-rose-600 transition cursor-pointer';
+          delBtn.addEventListener('click', () => {
+            state.history = state.history.filter(h => h.id !== entry.id);
+            saveHistory();
+            renderHistory();
+          });
+
+          right.appendChild(amt);
+          right.appendChild(delBtn);
+          card.appendChild(left);
+          card.appendChild(right);
+          historyList.appendChild(card);
+        });
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(state.history));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      function renderAll() {
+        renderCalendar();
+        renderSummary();
+      }
+
+      function updateMonth(y, m) {
+        state.year = y;
+        state.month = m;
+        yearSelect.value = state.year;
+        monthSelect.value = state.month;
+        renderAll();
+      }
+
+      function openModal() {
+        renderRateTableModal();
+        tableModal.classList.remove('hidden');
+        tableModal.classList.add('flex');
+      }
+
+      function closeModal() {
+        tableModal.classList.add('hidden');
+        tableModal.classList.remove('flex');
+      }
+
+      // Listeners
+      yearSelect.addEventListener('change', () => updateMonth(parseInt(yearSelect.value, 10), state.month));
+      monthSelect.addEventListener('change', () => updateMonth(state.year, parseInt(monthSelect.value, 10)));
+
+      prevMonthBtn.addEventListener('click', () => {
+        let y = state.year, m = state.month - 1;
+        if (m < 1) {
+          if (y <= 2026) return;
+          m = 12; y--;
+        }
+        updateMonth(y, m);
+      });
+
+      nextMonthBtn.addEventListener('click', () => {
+        let y = state.year, m = state.month + 1;
+        if (m > 12) {
+          if (y >= 2027) return;
+          m = 1; y++;
+        }
+        updateMonth(y, m);
+      });
+
+      tenureSelect.addEventListener('change', (e) => setTenure(parseInt(e.target.value, 10)));
+      decTenureBtn.addEventListener('click', () => setTenure(state.tenureIndex - 1));
+      incTenureBtn.addEventListener('click', () => setTenure(state.tenureIndex + 1));
+
+      clickModeOffBtn.addEventListener('click', () => {
+        state.clickMode = 'off';
+        clickModeOffBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-rose-600 shadow-sm';
+        clickModeHolidayBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+        calendarModeHint.textContent = '날짜를 클릭해 쉬는 날(휴무)을 표시하세요. 토·일·법정휴일에 근무하면 휴일수당이 자동 계산됩니다.';
+      });
+
+      clickModeHolidayBtn.addEventListener('click', () => {
+        state.clickMode = 'holiday';
+        clickModeHolidayBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-amber-700 shadow-sm';
+        clickModeOffBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+        calendarModeHint.textContent = '평일을 클릭해 임시공휴일·회사휴일로 지정하세요. 해당 날 출근 시 휴일수당이 적용됩니다.';
+      });
+
+      selectWeekendsBtn.addEventListener('click', () => {
+        const totalDays = getDaysInMonth(state.year, state.month);
+        const offSet = getOffSet();
+        offSet.clear();
+        for (let d = 1; d <= totalDays; d++) {
+          const dow = new Date(state.year, state.month - 1, d).getDay();
+          if (dow === 0 || dow === 6) offSet.add(d);
+        }
+        renderAll();
+        showToast(`주말 ${offSet.size}일을 휴무로 설정했습니다.`);
+      });
+
+      selectSundaysBtn.addEventListener('click', () => {
+        const totalDays = getDaysInMonth(state.year, state.month);
+        const offSet = getOffSet();
+        offSet.clear();
+        for (let d = 1; d <= totalDays; d++) {
+          const dow = new Date(state.year, state.month - 1, d).getDay();
+          if (dow === 0) offSet.add(d);
+        }
+        renderAll();
+        showToast(`일요일 ${offSet.size}일을 휴무로 설정했습니다.`);
+      });
+
+      selectLegalHolidaysBtn.addEventListener('click', () => {
+        const totalDays = getDaysInMonth(state.year, state.month);
+        const offSet = getOffSet();
+        offSet.clear();
+        for (let d = 1; d <= totalDays; d++) {
+          const dk = dateKey(state.year, state.month, d);
+          if (LEGAL_HOLIDAYS[dk] || getCustomHolidaySet().has(d)) offSet.add(d);
+        }
+        renderAll();
+        showToast(`법정·임시휴일 ${offSet.size}일을 휴무로 설정했습니다.`);
+      });
+
+      clearCalendarBtn.addEventListener('click', () => {
+        getOffSet().clear();
+        renderAll();
+        showToast('휴무 선택을 모두 해제했습니다.');
+      });
+
+      addExtraBtn.addEventListener('click', () => {
+        state.extraItems.push({
+          id: state.nextExtraId++,
+          name: '',
+          amount: 0,
+          type: 'add',
+          prorate: false
+        });
+        renderExtraItems();
+        renderSummary();
+      });
+
+      saveHistoryBtn.addEventListener('click', () => {
+        const res = computeResult();
+        const t = new Date();
+        const savedAt = `${t.getFullYear()}.${String(t.getMonth() + 1).padStart(2, '0')}.${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+        state.history.unshift({
+          id: Date.now() + Math.random(),
+          year: state.year,
+          month: state.month,
+          tenureLabel: res.rate.label,
+          totalDays: res.totalDays,
+          offDays: res.offDays,
+          workDays: res.workDays,
+          holidayWorkDays: res.holidayWorkDays,
+          nightPay: res.nightPay,
+          holidayPay: res.holidayPay,
+          totalPay: res.totalPay,
+          savedAt
+        });
+        saveHistory();
+        renderHistory();
+        showToast(`${state.year}년 ${state.month}월 계산 기록을 저장했습니다.`);
+      });
+
+      copyResultBtn.addEventListener('click', () => {
+        const res = computeResult();
+        const lines = [
+          `[${state.year}년 ${state.month}월 수당 계산 결과]`,
+          `- 근속: ${res.rate.label}`,
+          `- 전체 ${res.totalDays}일 / 휴무 ${res.offDays}일 / 근무 ${res.workDays}일 (휴일근무 ${res.holidayWorkDays}일)`,
+          `- 야간수당: ${formatKRW(res.rate.night)}원 × ${res.workDays}일 = ${formatKRW(res.nightPay)}원`,
+          `- 휴일수당: ${formatKRW(res.rate.holiday)}원 × ${res.holidayWorkDays}일 = ${formatKRW(res.holidayPay)}원`
+        ];
+        if (state.extraItems.length > 0 && res.extraTotal !== 0) {
+          lines.push(`- 추가/공제: ${res.extraTotal > 0 ? '+' : '−'}${formatKRW(Math.abs(res.extraTotal))}원`);
+        }
+        lines.push(`▶ 총 지급 수당: ${formatKRW(res.totalPay)}원`);
+        const text = lines.join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('계산 결과를 클립보드에 복사했습니다.');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('계산 결과를 클립보드에 복사했습니다.');
+        } catch (e) {
+          showToast('복사에 실패했습니다.');
+        }
+        ta.remove();
+      }
+
+      resetAllBtn.addEventListener('click', () => {
+        getOffSet().clear();
+        getCustomHolidaySet().clear();
+        state.extraItems = [];
+        renderExtraItems();
+        renderAll();
+        showToast('현재 월의 휴무·추가항목을 초기화했습니다.');
+      });
+
+      clearHistoryBtn.addEventListener('click', () => {
+        state.history = [];
+        saveHistory();
+        renderHistory();
+        showToast('저장된 기록을 모두 삭제했습니다.');
+      });
+
+      openTableBtn.addEventListener('click', openModal);
+      closeTableBtn.addEventListener('click', closeModal);
+      tableModal.addEventListener('click', (e) => {
+        if (e.target === tableModal) closeModal();
+      });
+
+      // Init
+      populateSelects();
+      renderExtraItems();
+      renderHistory();
+      renderAll();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
